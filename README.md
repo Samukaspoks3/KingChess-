@@ -1,2 +1,2 @@
 # KingChess-
-Um jogo de xadrez feito em custom tkinter no python. Junto com algumas bibliotecas.
+Um jogo de xadrez feito em python com interface gráfica em custom tkinter.
