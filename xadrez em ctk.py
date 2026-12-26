@@ -1,0 +1,447 @@
+import customtkinter as ctk
+from pathlib import Path
+from PIL import Image
+import winsound
+import os
+import time
+
+
+# Criação do tabuleiro 
+
+
+class jogo_xadrez:
+    def __init__(self):
+
+        self.janela = ctk.CTk()
+        self.janela.geometry("640x750")
+        self.janela.resizable("False","False")
+        self.janela.title("Kinchess")
+
+       
+        Image.open(Path(__file__).parent / "Logo_Xadrez.png").save(Path(__file__).parent / "Logo.ico")
+        self.janela.iconbitmap(Path(__file__).parent / "Logo.ico")
+
+        self.frame_grid=ctk.CTkFrame(self.janela, width=640, height=640)
+        self.frame_grid.place(x=0,y=110)
+
+        self.lado=["Turno das peças pretas","Turno das peças brancas"]
+        self.num_lado=0
+
+        self.frame_text_turno=ctk.CTkLabel(self.janela, fg_color="#3B2A20", width=640, height=110, text="Peças brancas começam", font=ctk.CTkFont(family="Georgia", size=24, weight="bold"),text_color="#F5E6C8", border_color="White",border_width=3)
+        self.frame_text_turno.place(x=0,y=5)
+
+
+        self.quadrados=[]
+        white_black=1
+        numer_cedula=0
+
+        self.peças=[
+                    ["t","c","b","r","d","b","c","t"],
+                    ["p","p","p","p","p","p","p","p"],
+                    ["V","V","V","V","V","V","V","V"],
+                    ["V","V","V","V","V","V","V","V"],
+                    ["V","V","V","V","V","V","V","V"],
+                    ["V","V","V","V","V","V","V","V"],
+                    ["P","P","P","P","P","P","P","P"],
+                    ["T","C","B","R","D","B","C","T"],
+                   ]
+        pasta = Path(__file__).parent
+        arquivos = {
+            "P": "peao_preto.png",  "p": "peao_branco.png",
+            "B": "bispo_preto.png", "b": "bispo_branco.png",
+            "T": "torre_preta.png", "t": "torre_branca.png",
+            "C": "cavalo_preto.png", "c": "cavalo_branco.png",
+            "D": "rainha_preta.png", "d": "rainha_branca.png",
+            "R": "rei_preto.png",    "r": "rei_branco.png",
+        }
+        self.imagens = {
+            letra: ctk.CTkImage(light_image=Image.open(pasta / nome), size=(64, 64))
+            for letra, nome in arquivos.items()
+        }
+        for i in range(8):
+            for j in range(8):
+                quadrado=ctk.CTkButton(self.frame_grid,width=80, height=80,corner_radius=0, command=lambda n=numer_cedula: self.guardar_select(n),border_color="black",border_width=2, text=None, text_color="Purple")
+                quadrado.grid(row=i, column=j, padx=0, pady=0)
+
+                if white_black%2!=0:
+                    quadrado.configure(fg_color="#EEEED2")
+                else:
+                    quadrado.configure(fg_color="#769656")
+                quadrado.configure(hover_color=quadrado.cget("fg_color"))
+                if j!=7:            
+                    white_black+=1
+
+                peca = self.peças[i][j]
+                if peca in self.imagens:
+                    quadrado.configure(image=self.imagens[peca], text="")
+
+                
+
+                self.quadrados.append(quadrado)
+                numer_cedula+=1
+                
+
+        self.cédula_selecionada=""
+        
+
+        # ---------------------
+
+
+       
+
+        # T=TORRE
+        # C=CAVALO
+        # B=BISPO
+        # D=DAMA //RAINHA
+        # R=REI 
+        # P=PIÃO
+        # V=VAZIO
+
+        # Maiúsculas Peças Pretas
+        # Minúsculas Peças Brancas
+        self.fim=False
+        self.reiniciar=False
+        self.janela.mainloop()
+
+
+    
+    def guardar_select(self,n):
+        if self.fim:
+            return
+        if self.cédula_selecionada=="":
+            self.cédula_selecionada=n
+            self.quadrados[self.cédula_selecionada].configure(border_color="#F6F669", border_width=4)
+        else:
+            verificar_tabuleiro_peças=[linha_matriz.copy() for linha_matriz in self.peças]
+            # Aqui será posta as condições da peça poder andar:
+
+                # Terá um if para verificar se a cédula é válida se sim a border muda para preto de volta e a peça se move, se não a cédula é selecionada, se tiver peça, vira vermelha.
+                # Se a cédula selecionada for inválida, ou seja, da cor oposta a sua, a cédula não será selecionada e a borda continuará preta.
+            linha=self.cédula_selecionada//8
+            coluna=self.cédula_selecionada%8
+            peça_selecionada=self.peças[linha][coluna] 
+
+
+            
+            if peça_selecionada in "pcbtdr" and self.num_lado%2==0 or peça_selecionada in "PCBTDR" and self.num_lado%2!=0:
+
+                if peça_selecionada in ["P","p"]:
+                    
+                    if peça_selecionada=="P":
+                        posição_anterior="P" 
+                        casas_andar=self.cédula_selecionada-8
+                
+                    else:
+                        posição_anterior="p"
+                        casas_andar=self.cédula_selecionada+8   
+
+                    if linha in [4,5]:
+                        pass
+
+                    # Casas_andar = Posição do peão na próxima casa
+                    # p =  Peça da próxima casa em que o pião vai andar
+                    p=self.peças[n//8][n%8]
+                    posição_anterior=self.peças[linha][coluna]
+
+                    linha_inicial = 6 if posição_anterior=="P" else 1
+                    duas_casas = casas_andar - 8 if posição_anterior=="P" else casas_andar + 8
+
+                    passo_duplo = (linha == linha_inicial and n == duas_casas and self.peças[casas_andar//8][coluna] == "V")
+
+                    if (n == casas_andar or passo_duplo) and p == "V":
+                        
+                        self.peças[n//8][n%8]=posição_anterior
+
+                        self.quadrados[self.cédula_selecionada].configure(text="") 
+                        self.peças[linha][coluna]="V"
+
+                        self.tocar_som("Mover_peça.wav")
+
+                        self.quadrados[n].configure(text="", image=self.quadrados[self.cédula_selecionada].cget("image")) 
+                        self.quadrados[self.cédula_selecionada].configure(image=None)
+                    
+                    inimigos = "pcbtdr" if posição_anterior=="P" else "PCBTDR"
+                    
+                    if n in [casas_andar-1, casas_andar+1] and abs(n%8-coluna)==1 and p in list(inimigos): # Verificar se na próxima casa a peça vai poder matar e mudar a sua posição para uma casa na diagonal do pião
+                        
+                        self.peças[n//8][n%8]=posição_anterior
+                        self.peças[linha][coluna]="V"
+                        self.quadrados[n].configure(text="", image=self.imagens[posição_anterior])
+                        self.quadrados[self.cédula_selecionada].configure(text=None, image=None)
+                        self.tocar_som("Som_eliminação.wav")
+
+
+
+                elif peça_selecionada in ["C","c"]:
+
+                    nova_linha = n // 8
+                    nova_coluna = n % 8
+
+                    andou_linha = abs(nova_linha - linha)
+                    andou_coluna = abs(nova_coluna - coluna)
+
+                    moveu_em_L = (andou_linha==2 and andou_coluna==1) or (andou_linha==1 and andou_coluna==2)
+                    
+                    destino = self.peças[nova_linha][nova_coluna]
+                   
+                    inimigo = destino!="V" and destino.isupper()!=peça_selecionada.isupper()
+
+                    if moveu_em_L and (destino=="V" or inimigo):
+
+                        self.peças[nova_linha][nova_coluna] = peça_selecionada
+                        self.peças[linha][coluna] = "V"
+                        self.quadrados[n].configure(text="", image=self.imagens[peça_selecionada])
+                        
+                        self.quadrados[self.cédula_selecionada].configure(text=None, image=None)
+
+                        if inimigo:
+                            self.tocar_som("Som_eliminação.wav")
+                        else:
+                            self.tocar_som("Mover_peça.wav")
+
+                elif peça_selecionada  in ["T","t"]:
+
+                    direções_torre=[]
+
+                    inimigos = "pcbtdr" if peça_selecionada=="T" else "PCBTDR"
+                    verificar_torre=[
+                        [(1,0)], # Linha,coluna
+                        [(-1,0)],
+                        [(0,+1)],
+                        [(0,-1)],
+                        ]
+                    
+                    for i in range(4):
+                        nova_linha = linha
+                        nova_coluna = coluna
+                        moveu_em_diagonal=""                  # Aux irá guardar a peça de cada quadrado, até achar uma peça útil, ou seja, o final do movimento da linha.
+
+                        for j in range(8):                # Irá tentar todas as possibilidades para todos os lados
+                            nova_linha += verificar_torre[i][0][0]
+                            nova_coluna += verificar_torre[i][0][1]
+                            if not (0 <= nova_linha < 8 and 0 <= nova_coluna < 8):
+                                break
+                            moveu_em_diagonal=self.peças[nova_linha][nova_coluna]
+                            if moveu_em_diagonal in inimigos:
+                                direções_torre.append(nova_linha*8 + nova_coluna)
+                                break
+                            elif moveu_em_diagonal == "V":
+                                direções_torre.append(nova_linha*8 + nova_coluna)
+                            else:
+                                break
+
+                    if n in direções_torre:
+                        matou = self.peças[n//8][n%8] != "V"
+
+                        self.peças[n//8][n%8] = peça_selecionada
+                        self.peças[linha][coluna] = "V"
+                        
+                        self.quadrados[n].configure(text="", image=self.imagens[peça_selecionada])
+                        self.quadrados[self.cédula_selecionada].configure(text=None, image=None)
+                        self.tocar_som("Som_eliminação.wav" if matou else "Mover_peça.wav")
+                        
+
+
+        
+
+
+
+                elif peça_selecionada in ["B","b"]:
+
+                    direções_bispo=[]
+
+                    inimigos = "pcbtdr" if peça_selecionada=="B" else "PCBTDR"
+                    verificar_bispo=[
+                        [(1,1)], # Linha,coluna
+                        [(-1,-1)],
+                        [(-1,1)],
+                        [(+1,-1)],
+                        ]
+                    
+                    for i in range(4):
+                        nova_linha = linha
+                        nova_coluna = coluna
+                        moveu_em_diagonal=""                  # Aux irá guardar a peça de cada quadrado, até achar uma peça útil, ou seja, o final do movimento da linha.
+
+                        for j in range(8):                # Irá tentar todas as possibilidades para todos os lados
+                            nova_linha += verificar_bispo[i][0][0]
+                            nova_coluna += verificar_bispo[i][0][1]
+                            if not (0 <= nova_linha < 8 and 0 <= nova_coluna < 8):
+                                break
+                            moveu_em_diagonal=self.peças[nova_linha][nova_coluna]
+                            if moveu_em_diagonal in inimigos:
+                                direções_bispo.append(nova_linha*8 + nova_coluna)
+                                break
+                            elif moveu_em_diagonal == "V":
+                                direções_bispo.append(nova_linha*8 + nova_coluna)
+                            else:
+                                break
+
+                    if n in direções_bispo:
+                        matou = self.peças[n//8][n%8] != "V"
+
+                        self.peças[n//8][n%8] = peça_selecionada
+                        self.peças[linha][coluna] = "V"
+                        
+                        self.quadrados[n].configure(text="", image=self.imagens[peça_selecionada])
+                        self.quadrados[self.cédula_selecionada].configure(text=None, image=None)
+                        self.tocar_som("Som_eliminação.wav" if matou else "Mover_peça.wav")
+
+                elif peça_selecionada in ["D","d"]:
+            
+                    direções_rainha=[]
+
+                    inimigos = "pcbtdr" if peça_selecionada=="D" else "PCBTDR"
+                    verificar_rainha=[
+                        [(1,0)], 
+                        [(-1,0)],
+                        [(0,+1)],
+                        [(0,-1)],
+
+                        [(1,1)], 
+                        [(-1,-1)],
+                        [(-1,1)],
+                        [(+1,-1)],
+                        ]
+                                     
+                    
+                    for i in range(8):
+                        nova_linha = linha
+                        nova_coluna = coluna
+                        moveu_em_rainha=""                  # Aux irá guardar a peça de cada quadrado, até achar uma peça útil, ou seja, o final do movimento da linha.
+
+                        for j in range(8):                # Irá tentar todas as possibilidades para todos os lados
+                            nova_linha += verificar_rainha[i][0][0]
+                            nova_coluna += verificar_rainha[i][0][1]
+                            if not (0 <= nova_linha < 8 and 0 <= nova_coluna < 8):
+                                break
+                            moveu_em_rainha=self.peças[nova_linha][nova_coluna]
+                            if moveu_em_rainha in inimigos:
+                                verificar_rainha.append(nova_linha*8 + nova_coluna)
+                                break
+                            elif moveu_em_rainha == "V":
+                                verificar_rainha.append(nova_linha*8 + nova_coluna)
+                            else:
+                                break
+
+                    if n in verificar_rainha:
+                        matou = self.peças[n//8][n%8] != "V"
+
+                        self.peças[n//8][n%8] = peça_selecionada
+                        self.peças[linha][coluna] = "V"
+                        
+                        self.quadrados[n].configure(text="", image=self.imagens[peça_selecionada])
+                        self.quadrados[self.cédula_selecionada].configure(text=None, image=None)
+                        self.tocar_som("Som_eliminação.wav" if matou else "Mover_peça.wav")
+
+
+
+                elif peça_selecionada in ["R","r"]:
+
+                    inimigos = "pcbtdr" if peça_selecionada=="R" else "PCBTDR"
+                    verificar_rei=[
+                        [(1,0)], # Torre
+                        [(-1,0)],
+                        [(0,+1)],
+                        [(0,-1)],
+
+                        [(1,1)], # Bispo
+                        [(-1,-1)],
+                        [(-1,1)],
+                        [(+1,-1)],
+                        ]
+                                        
+                    
+                    for i in range(8):
+                        nova_linha = linha
+                        nova_coluna = coluna
+                        direções_rei=""                  # Aux irá guardar a peça de cada quadrado, até achar uma peça útil, ou seja, o final do movimento da linha.
+
+                        for j in range(1):                # Irá tentar todas as possibilidades para todos os lados
+                            nova_linha += verificar_rei[i][0][0]
+                            nova_coluna += verificar_rei[i][0][1]
+                            if not (0 <= nova_linha < 8 and 0 <= nova_coluna < 8):
+                                break
+                            direções_rei=self.peças[nova_linha][nova_coluna]
+                            if direções_rei in inimigos:
+                                verificar_rei.append(nova_linha*8 + nova_coluna)
+                                break
+                            elif direções_rei == "V":
+                                verificar_rei.append(nova_linha*8 + nova_coluna)
+                            else:
+                                break
+
+                    if n in verificar_rei:
+                        matou = self.peças[n//8][n%8] != "V"
+
+                        self.peças[n//8][n%8] = peça_selecionada
+                        self.peças[linha][coluna] = "V"
+                        
+                        self.quadrados[n].configure(text="", image=self.imagens[peça_selecionada])
+                        self.quadrados[self.cédula_selecionada].configure(text=None, image=None)
+                        self.tocar_som("Som_eliminação.wav" if matou else "Mover_peça.wav")
+
+
+
+
+
+
+
+                
+                    
+
+
+                self.quadrados[self.cédula_selecionada].configure(border_color="Black",border_width=2)
+                self.cédula_selecionada=""
+
+                if self.peças==verificar_tabuleiro_peças:
+                    pass
+                else:
+                    self.frame_text_turno.configure(text=self.lado[self.num_lado]) 
+
+                    if self.num_lado%2!=0:
+                        self.frame_text_turno.configure(text_color="#F4F1EA", border_color="#F4F1EA")
+                        self.num_lado+=1
+                    else:
+                        self.frame_text_turno.configure(text_color="black", border_color="black")
+                        self.num_lado-=1
+                tem_rei_preto = any("R" in linha_nova for linha_nova in self.peças)
+                tem_rei_branco = any("r" in linha_nova for linha_nova in self.peças)
+    
+                if not (tem_rei_preto and tem_rei_branco):
+                    vencedor = "pretas" if tem_rei_preto else "brancas"
+                    self.frame_text_turno.configure(text=f"As peças {vencedor} ganharam", text_color="#8FD16A", border_color="#8FD16A")
+                    self.fim=True
+                    self.janela.after(3000, lambda: self.contagem(5))
+
+
+            else:
+                self.quadrados[self.cédula_selecionada].configure(border_color="Black", border_width=2)
+                self.cédula_selecionada=""
+
+            
+    def contagem(self, segundos):
+        if segundos==0:
+            self.reiniciar=True
+            self.janela.destroy()
+            return
+        self.frame_text_turno.configure(text=f"Próximo jogo começa em: {segundos}")
+        self.janela.after(1000, lambda: self.contagem(segundos-1))
+
+    def tocar_som(self, nome):
+        caminho = Path(__file__).parent / nome
+        winsound.PlaySound(str(caminho), winsound.SND_FILENAME | winsound.SND_ASYNC)
+
+
+    
+
+while jogo_xadrez().reiniciar:
+    pass
+
+
+
+# KinChess finalizado: 
+    # Dias programados 25/12 - 26/12
+    # Tempo gasto: Em torno de 13 horas
+    # Data finalizada 26/12/2026 aproximadamente
+
