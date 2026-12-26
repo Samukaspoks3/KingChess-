@@ -1,2 +1,5 @@
-# KingChess-
-Um jogo de xadrez feito em python com interface gráfica em custom tkinter.
+Projeto: KinChess
+Autor: Samukaspoks3
+Linguagem: Python
+Interface: CustomTkinter
+Ano: 2026
