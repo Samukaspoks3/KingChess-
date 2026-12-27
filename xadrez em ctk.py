@@ -11,13 +11,19 @@ import time
 
 class jogo_xadrez:
     def __init__(self):
-
+        
         self.janela = ctk.CTk()
         self.janela.geometry("640x750")
-        self.janela.resizable("False","False")
+        self.janela.resizable(False,False)
         self.janela.title("Kinchess")
 
-       
+
+
+        self.en_passant=None
+        self.Roques_realizados=set()
+
+
+
         Image.open(Path(__file__).parent / "Logo_Xadrez.png").save(Path(__file__).parent / "Logo.ico")
         self.janela.iconbitmap(Path(__file__).parent / "Logo.ico")
 
@@ -32,9 +38,6 @@ class jogo_xadrez:
 
 
         self.quadrados=[]
-        white_black=1
-        numer_cedula=0
-
         self.peças=[
                     ["t","c","b","r","d","b","c","t"],
                     ["p","p","p","p","p","p","p","p"],
@@ -47,7 +50,7 @@ class jogo_xadrez:
                    ]
         pasta = Path(__file__).parent
         arquivos = {
-            "P": "peao_preto.png",  "p": "peao_branco.png",
+            "P": "peao_preto.png",  "p": "peao_branco.png", 
             "B": "bispo_preto.png", "b": "bispo_branco.png",
             "T": "torre_preta.png", "t": "torre_branca.png",
             "C": "cavalo_preto.png", "c": "cavalo_branco.png",
@@ -58,31 +61,11 @@ class jogo_xadrez:
             letra: ctk.CTkImage(light_image=Image.open(pasta / nome), size=(64, 64))
             for letra, nome in arquivos.items()
         }
-        for i in range(8):
-            for j in range(8):
-                quadrado=ctk.CTkButton(self.frame_grid,width=80, height=80,corner_radius=0, command=lambda n=numer_cedula: self.guardar_select(n),border_color="black",border_width=2, text=None, text_color="Purple")
-                quadrado.grid(row=i, column=j, padx=0, pady=0)
 
-                if white_black%2!=0:
-                    quadrado.configure(fg_color="#EEEED2")
-                else:
-                    quadrado.configure(fg_color="#769656")
-                quadrado.configure(hover_color=quadrado.cget("fg_color"))
-                if j!=7:            
-                    white_black+=1
 
-                peca = self.peças[i][j]
-                if peca in self.imagens:
-                    quadrado.configure(image=self.imagens[peca], text="")
+        self.criação_peças_e_tabuleiro()
+        self.girar_tabuleiro()
 
-                
-
-                self.quadrados.append(quadrado)
-                numer_cedula+=1
-                
-
-        self.cédula_selecionada=""
-        
 
         # ---------------------
 
@@ -101,6 +84,7 @@ class jogo_xadrez:
         # Minúsculas Peças Brancas
         self.fim=False
         self.reiniciar=False
+
         self.janela.mainloop()
 
 
@@ -113,10 +97,8 @@ class jogo_xadrez:
             self.quadrados[self.cédula_selecionada].configure(border_color="#F6F669", border_width=4)
         else:
             verificar_tabuleiro_peças=[linha_matriz.copy() for linha_matriz in self.peças]
-            # Aqui será posta as condições da peça poder andar:
+            novo_en_passant=None
 
-                # Terá um if para verificar se a cédula é válida se sim a border muda para preto de volta e a peça se move, se não a cédula é selecionada, se tiver peça, vira vermelha.
-                # Se a cédula selecionada for inválida, ou seja, da cor oposta a sua, a cédula não será selecionada e a borda continuará preta.
             linha=self.cédula_selecionada//8
             coluna=self.cédula_selecionada%8
             peça_selecionada=self.peças[linha][coluna] 
@@ -124,7 +106,7 @@ class jogo_xadrez:
 
             
             if peça_selecionada in "pcbtdr" and self.num_lado%2==0 or peça_selecionada in "PCBTDR" and self.num_lado%2!=0:
-
+                
                 if peça_selecionada in ["P","p"]:
                     
                     if peça_selecionada=="P":
@@ -133,13 +115,11 @@ class jogo_xadrez:
                 
                     else:
                         posição_anterior="p"
-                        casas_andar=self.cédula_selecionada+8   
+                        casas_andar=self.cédula_selecionada+8 
+                          
 
-                    if linha in [4,5]:
-                        pass
 
-                    # Casas_andar = Posição do peão na próxima casa
-                    # p =  Peça da próxima casa em que o pião vai andar
+
                     p=self.peças[n//8][n%8]
                     posição_anterior=self.peças[linha][coluna]
 
@@ -149,6 +129,7 @@ class jogo_xadrez:
                     passo_duplo = (linha == linha_inicial and n == duas_casas and self.peças[casas_andar//8][coluna] == "V")
 
                     if (n == casas_andar or passo_duplo) and p == "V":
+                        novo_en_passant=(casas_andar, n) if passo_duplo else None
                         
                         self.peças[n//8][n%8]=posição_anterior
 
@@ -168,6 +149,32 @@ class jogo_xadrez:
                         self.peças[linha][coluna]="V"
                         self.quadrados[n].configure(text="", image=self.imagens[posição_anterior])
                         self.quadrados[self.cédula_selecionada].configure(text=None, image=None)
+                        self.tocar_som("Som_eliminação.wav")
+
+                    elif (
+                        self.en_passant is not None
+                        and n == self.en_passant[0]
+                        and p == "V"
+                        and n in [casas_andar-1, casas_andar+1] and abs(n%8-coluna)==1
+                    ):
+                        casa_peao = self.en_passant[1]
+
+                        # Remove o peão adversário
+                        self.peças[casa_peao//8][casa_peao%8] = "V"
+
+                        # Move o peão capturador
+                        self.peças[n//8][n%8] = posição_anterior
+                        self.peças[linha][coluna] = "V"
+
+                        # Atualiza a interface
+                        self.quadrados[casa_peao].configure(text=None, image=None)
+                        self.quadrados[n].configure(
+                            text="", image=self.imagens[posição_anterior]
+                        )
+                        self.quadrados[self.cédula_selecionada].configure(
+                            text=None, image=None
+                        )
+
                         self.tocar_som("Som_eliminação.wav")
 
 
@@ -324,7 +331,7 @@ class jogo_xadrez:
                             else:
                                 break
 
-                    if n in verificar_rainha:
+                    if n in direções_rainha:
                         matou = self.peças[n//8][n%8] != "V"
 
                         self.peças[n//8][n%8] = peça_selecionada
@@ -336,7 +343,9 @@ class jogo_xadrez:
 
 
 
-                elif peça_selecionada in ["R","r"]:
+                elif peça_selecionada in ["R","r"]: 
+                    talvez_torre=None
+                    torre = "t" if peça_selecionada=="r" else "T"
 
                     inimigos = "pcbtdr" if peça_selecionada=="R" else "PCBTDR"
                     verificar_rei=[
@@ -352,43 +361,66 @@ class jogo_xadrez:
                         ]
                                         
                     
-                    for i in range(8):
-                        nova_linha = linha
-                        nova_coluna = coluna
-                        direções_rei=""                  # Aux irá guardar a peça de cada quadrado, até achar uma peça útil, ou seja, o final do movimento da linha.
+                    if self.cédula_selecionada not in self.Roques_realizados and n not in self.Roques_realizados:
+                        talvez_torre = self.peças[n//8][n%8]
 
-                        for j in range(1):                # Irá tentar todas as possibilidades para todos os lados
-                            nova_linha += verificar_rei[i][0][0]
-                            nova_coluna += verificar_rei[i][0][1]
-                            if not (0 <= nova_linha < 8 and 0 <= nova_coluna < 8):
-                                break
-                            direções_rei=self.peças[nova_linha][nova_coluna]
-                            if direções_rei in inimigos:
-                                verificar_rei.append(nova_linha*8 + nova_coluna)
-                                break
-                            elif direções_rei == "V":
-                                verificar_rei.append(nova_linha*8 + nova_coluna)
-                            else:
-                                break
+                        if coluna==3 and linha in [0,7] and n//8==linha and n%8 in [0,7] and talvez_torre==torre:
 
-                    if n in verificar_rei:
-                        matou = self.peças[n//8][n%8] != "V"
+                            passo = -1 if n%8==0 else 1    
+                            caminho_livre = True
 
-                        self.peças[n//8][n%8] = peça_selecionada
-                        self.peças[linha][coluna] = "V"
-                        
-                        self.quadrados[n].configure(text="", image=self.imagens[peça_selecionada])
-                        self.quadrados[self.cédula_selecionada].configure(text=None, image=None)
-                        self.tocar_som("Som_eliminação.wav" if matou else "Mover_peça.wav")
+                            for c in range(coluna+passo, n%8, passo):   
+                                if self.peças[linha][c] != "V":
+                                    caminho_livre = False
+                                    break
 
+                            if caminho_livre:
+                                rei_vai = coluna + 2*passo     # 1 ou 5
+                                torre_vai = coluna + passo     # 2 ou 4
 
+                                self.peças[linha][coluna] = "V"
+                                self.peças[linha][n%8] = "V"
+                                self.peças[linha][rei_vai] = peça_selecionada
+                                self.peças[linha][torre_vai] = torre
 
+                                self.quadrados[self.cédula_selecionada].configure(text="", image=None)
+                                self.quadrados[n].configure(text="", image=None)
+                                self.quadrados[linha*8 + rei_vai].configure(text="", image=self.imagens[peça_selecionada])
+                                self.quadrados[linha*8 + torre_vai].configure(text="", image=self.imagens[torre])
 
+                                self.tocar_som("Mover_peça.wav")
+                                self.Roques_realizados.add(peça_selecionada)
 
+                    if not (coluna==3 and linha in [0,7] and n//8==linha and n%8 in [0,7] and talvez_torre==torre):
+                        for i in range(8):
+                            nova_linha = linha
+                            nova_coluna = coluna
+                            direções_rei=""                  # Aux irá guardar a peça de cada quadrado, até achar uma peça útil, ou seja, o final do movimento da linha.
 
+                            for j in range(1):                # Irá tentar todas as possibilidades para todos os lados
+                                nova_linha += verificar_rei[i][0][0]
+                                nova_coluna += verificar_rei[i][0][1]
+                                if not (0 <= nova_linha < 8 and 0 <= nova_coluna < 8):
+                                    break
+                                direções_rei=self.peças[nova_linha][nova_coluna]
+                                if direções_rei in inimigos:
+                                    verificar_rei.append(nova_linha*8 + nova_coluna)
+                                    break
+                                elif direções_rei == "V":
+                                    verificar_rei.append(nova_linha*8 + nova_coluna)
+                                else:
+                                    break
 
-                
-                    
+                        if n in verificar_rei:
+                            matou = self.peças[n//8][n%8] != "V"
+
+                            self.peças[n//8][n%8] = peça_selecionada
+                            self.peças[linha][coluna] = "V"
+                            
+                            self.quadrados[n].configure(text="", image=self.imagens[peça_selecionada])
+                            self.quadrados[self.cédula_selecionada].configure(text=None, image=None)
+                            self.tocar_som("Som_eliminação.wav" if matou else "Mover_peça.wav")
+
 
 
                 self.quadrados[self.cédula_selecionada].configure(border_color="Black",border_width=2)
@@ -397,14 +429,27 @@ class jogo_xadrez:
                 if self.peças==verificar_tabuleiro_peças:
                     pass
                 else:
+                    self.en_passant=novo_en_passant
+                    self.Roques_realizados.add(linha*8 + coluna)
+                    
                     self.frame_text_turno.configure(text=self.lado[self.num_lado]) 
 
                     if self.num_lado%2!=0:
                         self.frame_text_turno.configure(text_color="#F4F1EA", border_color="#F4F1EA")
                         self.num_lado+=1
+
                     else:
                         self.frame_text_turno.configure(text_color="black", border_color="black")
                         self.num_lado-=1
+
+                    self.janela.after(680, self.girar_tabuleiro)
+                    
+                        
+
+                    cor = "brancas" if self.num_lado%2==0 else "pretas"
+                    if self.esta_em_xeque(cor):
+                        self.frame_text_turno.configure(text=f"Xeque! Turno das peças {cor}")
+
                 tem_rei_preto = any("R" in linha_nova for linha_nova in self.peças)
                 tem_rei_branco = any("r" in linha_nova for linha_nova in self.peças)
     
@@ -419,8 +464,74 @@ class jogo_xadrez:
                 self.quadrados[self.cédula_selecionada].configure(border_color="Black", border_width=2)
                 self.cédula_selecionada=""
 
-            
-    def contagem(self, segundos):
+
+    def criação_peças_e_tabuleiro(self):
+
+        white_black=1
+        numer_cedula=0
+        for i in range(8):
+            for j in range(8):
+                quadrado=ctk.CTkButton(self.frame_grid,width=80, height=80,corner_radius=0, command=lambda n=numer_cedula: self.guardar_select(n),border_color="black",border_width=2, text=None, text_color="Purple")
+
+                if white_black%2!=0:
+                    quadrado.configure(fg_color="#EEEED2")
+                else:
+                    quadrado.configure(fg_color="#769656")
+
+                quadrado.configure(hover_color=quadrado.cget("fg_color"))
+                if j!=7:            
+                    white_black+=1
+
+                peca = self.peças[i][j]
+                if peca in self.imagens:
+                    quadrado.configure(image=self.imagens[peca], text="")
+
+                self.quadrados.append(quadrado)
+                numer_cedula+=1
+                
+
+        self.cédula_selecionada=""
+    def esta_em_xeque(self, cor):
+        branco = cor=="brancas"
+        rei = "r" if branco else "R"
+        # peças do adversário (maiúsculas = pretas, minúsculas = brancas)
+        
+        peao, cavalo, bispo, torre, dama, rei_inimigo = "PCBTDR" if branco else "pcbtdr"
+        casa_rei = next(((l, c) for l in range(8) for c in range(8) if self.peças[l][c]==rei), None)
+        if casa_rei is None:
+            return False
+        linha, coluna = casa_rei
+
+        def peça_em(line, column):
+            return self.peças[line][column] if 0 <= line < 8 and 0 <= column < 8 else None
+
+        # Peão: ataca na diagonal
+        linha_peao = linha+1 if branco else linha-1
+        if peao in (peça_em(linha_peao, coluna-1), peça_em(linha_peao, coluna+1)):
+            return True
+
+        # Cavalo: movimento em L
+        for dl, dc in [(2,1),(2,-1),(-2,1),(-2,-1),(1,2),(1,-2),(-1,2),(-1,-2)]:
+            if peça_em(linha+dl, coluna+dc)==cavalo:
+                return True
+
+        # Torre, bispo, dama e rei: anda em cada direção até achar uma peça
+        retas = [(1,0),(-1,0),(0,1),(0,-1)]
+        diagonais = [(1,1),(-1,-1),(-1,1),(1,-1)]
+        for dl, dc in retas + diagonais:
+            atacantes = [torre, dama] if (dl, dc) in retas else [bispo, dama]
+            for passo in range(1, 8):
+                peça = peça_em(linha+dl*passo, coluna+dc*passo)
+                if peça=="V":
+                    continue
+                if peça in atacantes or (peça==rei_inimigo and passo==1):
+                    return True
+                break
+        return False
+
+
+    
+    def contagem    (self, segundos):
         if segundos==0:
             self.reiniciar=True
             self.janela.destroy()
@@ -428,11 +539,24 @@ class jogo_xadrez:
         self.frame_text_turno.configure(text=f"Próximo jogo começa em: {segundos}")
         self.janela.after(1000, lambda: self.contagem(segundos-1))
 
+
+
     def tocar_som(self, nome):
         caminho = Path(__file__).parent / nome
         winsound.PlaySound(str(caminho), winsound.SND_FILENAME | winsound.SND_ASYNC)
 
 
+
+    def girar_tabuleiro(self):
+
+        for n, quadrado in enumerate(self.quadrados):
+            i, j = n//8, n%8
+
+            if self.num_lado%2==0:   
+                quadrado.grid(row=7-i, column=7-j)
+
+            else:                      
+                quadrado.grid(row=i, column=j)
     
 
 while jogo_xadrez().reiniciar:
@@ -440,8 +564,27 @@ while jogo_xadrez().reiniciar:
 
 
 
-# KinChess finalizado: 
-    # Dias programados 25/12 - 26/12
+# KinChess base finalizada: 
+    # Dias programados 25/12/2026 - 26/12/2026
     # Tempo gasto: Em torno de 13 horas
     # Data finalizada 26/12/2026 aproximadamente
+
+# KinChess regras finalizadas:
+    # Dias programados: 26/12/2026 - 
+    # Tempo Gasto: Em torno de 8+  -
+    # Data finalizada - 
+
+
+# KinChess mecânicas para adicionar:
+    # TODO Estilizar o baner de turnos
+    # TODO Implementar mecânica de xeque e xeque-mate
+    # TODO Bloquear jogadas em que o rei estará em xeque
+
+    # TODO Implementar regras: Promoção, Empate por afogamento.
+
+
+
+
+
+
 
